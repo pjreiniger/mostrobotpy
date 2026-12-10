@@ -22,7 +22,7 @@ wrapper = "2027.0.0a8"
 
 [params]
 
-wpilib_bin_version = "2027.0.0-alpha-8-122-g95ae2054f"
+wpilib_bin_version = "2027.0.0-alpha-8-175-g1451977d1"
 wpilib_bin_url = "https://frcmaven.wpi.edu/artifactory/development"
 # wpilib_bin_url = "https://frcmaven.wpi.edu/artifactory/development"
 
