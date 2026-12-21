@@ -1,0 +1,77 @@
+name: Copybara allwpilib to mostrobotpy
+
+# Syncs an allwpilib commit to this repository with allwpilib's
+# shared/bazel/copybara/run_copybara.py, and force pushes the result to the
+# copybara_allwpilib_to_mostrobotpy branch of PUSH_REPO.
+#
+# Needs the ROBOTPY_BOT_TOKEN secret: a token that can push to PUSH_REPO.
+# Repository variables can point the script and push target elsewhere for testing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      allwpilib_ref:
+        description: allwpilib commit or tag to sync. Its wpilib build must already be published
+        type: string
+        required: true
+      method:
+        description: "squash: one commit. iterative: one commit per allwpilib PR"
+        type: choice
+        default: squash
+        options:
+          - squash
+          - iterative
+
+concurrency:
+  group: copybara-allwpilib-to-mostrobotpy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Where run_copybara.py and copy.bara.sky come from
+  SCRIPT_REPO: ${{ vars.COPYBARA_SCRIPT_REPO || 'wpilibsuite/allwpilib' }}
+  SCRIPT_REF: ${{ vars.COPYBARA_SCRIPT_REF || 'main' }}
+  # Token that can push to PUSH_REPO, used by git through gh
+  GH_TOKEN: ${{ secrets.ROBOTPY_BOT_TOKEN }}
+  # Where the sync branch is pushed
+  PUSH_REPO: ${{ vars.COPYBARA_MOSTROBOTPY_PUSH_REPO || 'robotpy-bot/mostrobotpy' }}
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ env.SCRIPT_REPO }}
+          ref: ${{ env.SCRIPT_REF }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install black
+        run: pip install black
+
+      - name: Configure git
+        run: |
+          # Identity for the commits the script adds after copybara (rdev.toml, black)
+          git config --global user.name robotpy-bot
+          git config --global user.email "61093798+robotpy-bot@users.noreply.github.com"
+          # Push the sync branch with GH_TOKEN
+          gh auth setup-git
+
+      - name: Run copybara
+        env:
+          ALLWPILIB_REF: ${{ inputs.allwpilib_ref }}
+          METHOD: ${{ inputs.method }}
+        run: |
+          python3 shared/bazel/copybara/run_copybara.py \
+            --mostrobotpy_repo "https://github.com/${{ github.repository }}.git" \
+            allwpilib_to_mostrobotpy \
+            --allwpilib_ref "$ALLWPILIB_REF" \
+            --method "$METHOD" \
+            --push_repo "https://github.com/$PUSH_REPO.git"
